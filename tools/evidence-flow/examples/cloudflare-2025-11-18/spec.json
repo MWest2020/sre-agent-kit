@@ -1,0 +1,59 @@
+{
+ "title": "Cloudflare, 18 November 2025: request path and feature file",
+ "subtitle": "Public example built from Cloudflare's own postmortem. Not affiliated with Cloudflare. Click a block or a line for its facts and where they come from.",
+ "kinds": {
+  "pipeline": {"label": "Database and config pipeline", "color": "#7d93b0"},
+  "proxy": {"label": "Core proxy", "color": "#7fae3a"},
+  "product": {"label": "Products that depend on the proxy", "color": "#2f7fb8"},
+  "outside": {"label": "Outside Cloudflare's network", "color": "#9a8fb5"}
+ },
+ "sources": {
+  "postmortem": {"title": "Cloudflare: \"Cloudflare outage on November 18, 2025\" (blog post)", "url": "https://blog.cloudflare.com/18-november-2025-outage/"}
+ },
+ "zones": [
+  {"label": "Config pipeline", "x": 10, "y": 20, "w": 380, "h": 120},
+  {"label": "Core proxy (every machine in the network)", "x": 420, "y": 20, "w": 220, "h": 360},
+  {"label": "Products behind the proxy", "x": 680, "y": 20, "w": 300, "h": 480}
+ ],
+ "nodes": [
+  {"id": "clickhouse", "label": "ClickHouse", "sub": "database cluster", "kind": "pipeline", "x": 30, "y": 55, "w": 140, "h": 60,
+   "facts": [{"k": "Role", "v": "Runs the query that generates the Bot Management feature file every five minutes", "source": "postmortem"},
+             {"k": "Change", "v": "Permissions were being updated part by part; users' implicit access to the underlying r0 tables was made explicit", "source": "postmortem"}]},
+  {"id": "featurefile", "label": "Feature file", "sub": "every five minutes", "kind": "pipeline", "x": 210, "y": 55, "w": 150, "h": 60,
+   "facts": [{"k": "What", "v": "The set of features (traits) the bot-scoring model takes as input", "source": "postmortem"},
+             {"k": "Normal", "v": "About 60 features; refreshed every few minutes and published to the entire network", "source": "postmortem"}]},
+  {"id": "botmgmt", "label": "Bot Management", "sub": "proxy module", "kind": "proxy", "x": 440, "y": 55, "w": 180, "h": 60,
+   "facts": [{"k": "What", "v": "Module in the core proxy that gives every request a bot score", "source": "postmortem"},
+             {"k": "Limit", "v": "Memory preallocated for at most 200 features", "source": "postmortem"}]},
+  {"id": "fl2", "label": "FL2", "sub": "new core proxy", "kind": "proxy", "x": 440, "y": 175, "w": 180, "h": 60,
+   "facts": [{"k": "What", "v": "The new version of the core proxy (FL, \"Frontline\"); the migration itself was unrelated", "source": "postmortem"}]},
+  {"id": "fl", "label": "FL", "sub": "old core proxy", "kind": "proxy", "x": 440, "y": 295, "w": 180, "h": 60,
+   "facts": [{"k": "What", "v": "The previous version of the core proxy", "source": "postmortem"}]},
+  {"id": "pingora", "label": "Pingora", "sub": "cache and origin fetch", "kind": "proxy", "x": 440, "y": 420, "w": 180, "h": 60,
+   "facts": [{"k": "What", "v": "After the core proxy: cache lookups, or fetches from the origin", "source": "postmortem"}]},
+  {"id": "workerskv", "label": "Workers KV", "kind": "product", "x": 710, "y": 55, "w": 160, "h": 60,
+   "facts": [{"k": "Depends on", "v": "The core proxy: requests to its front-end gateway go through it", "source": "postmortem"}]},
+  {"id": "access", "label": "Access", "sub": "authentication", "kind": "product", "x": 710, "y": 175, "w": 160, "h": 60,
+   "facts": [{"k": "Depends on", "v": "The core proxy and Workers KV", "source": "postmortem"}]},
+  {"id": "turnstile", "label": "Turnstile", "sub": "challenge widget", "kind": "product", "x": 710, "y": 295, "w": 160, "h": 60,
+   "facts": [{"k": "Used by", "v": "The dashboard login page", "source": "postmortem"}]},
+  {"id": "dashboard", "label": "Dashboard", "sub": "customer login", "kind": "product", "x": 710, "y": 420, "w": 160, "h": 60,
+   "facts": [{"k": "Depends on", "v": "Workers KV internally, and Turnstile on the login page", "source": "postmortem"}]},
+  {"id": "statuspage", "label": "Status page", "sub": "hosted elsewhere", "kind": "outside", "x": 30, "y": 200, "w": 140, "h": 60,
+   "facts": [{"k": "Hosting", "v": "Completely off Cloudflare's infrastructure, no dependencies on Cloudflare", "source": "postmortem"}]}
+ ],
+ "edges": [
+  {"id": "clickhouse-featurefile", "from": "clickhouse", "to": "featurefile", "label": "query",
+   "facts": [{"k": "Query", "v": "Reads column names from system.columns for one table, without filtering on database name", "source": "postmortem"}]},
+  {"id": "featurefile-botmgmt", "from": "featurefile", "to": "botmgmt", "label": "file",
+   "facts": [{"k": "Flow", "v": "Generated every five minutes and pushed quickly across the network", "source": "postmortem"}]},
+  {"id": "botmgmt-fl2", "from": "botmgmt", "to": "fl2", "label": "score"},
+  {"id": "botmgmt-fl", "from": "botmgmt", "to": "fl", "path": [[440, 100], [428, 100], [428, 325], [440, 325]]},
+  {"id": "fl2-pingora", "from": "fl2", "to": "pingora", "path": [[600, 235], [600, 420]]},
+  {"id": "fl2-workerskv", "from": "fl2", "to": "workerskv", "path": [[620, 205], [660, 205], [660, 85], [710, 85]]},
+  {"id": "workerskv-access", "from": "workerskv", "to": "access"},
+  {"id": "fl2-turnstile", "from": "fl2", "to": "turnstile", "path": [[620, 220], [670, 220], [670, 325], [710, 325]]},
+  {"id": "turnstile-dashboard", "from": "turnstile", "to": "dashboard"},
+  {"id": "workerskv-dashboard", "from": "workerskv", "to": "dashboard", "path": [[870, 85], [930, 85], [930, 450], [870, 450]]}
+ ]
+}

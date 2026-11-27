@@ -1,0 +1,10 @@
+{
+  "name": "sre-agent-kit",
+  "version": "0.2.0",
+  "description": "SRE incident work for Claude Code: investigate read-only with cited evidence, map where a data flow went wrong, track the hypotheses the team followed, and write postmortems where every fact names its source.",
+  "author": {"name": "Mark West", "url": "https://github.com/MWest2020"},
+  "homepage": "https://github.com/MWest2020/sre-agent-kit",
+  "repository": "https://github.com/MWest2020/sre-agent-kit",
+  "license": "MIT",
+  "keywords": ["sre", "incident", "postmortem", "rca", "observability", "evidence"]
+}

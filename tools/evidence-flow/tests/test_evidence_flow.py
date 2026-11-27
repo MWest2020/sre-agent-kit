@@ -1,4 +1,4 @@
-"""Tests for evidence-flow. They use the fictional example in examples/checkout and contact nothing."""
+"""Tests for evidence-flow. They use the examples in examples/ and contact nothing."""
 import copy
 import io
 import json
@@ -38,6 +38,18 @@ class RenderTests(unittest.TestCase):
         self.assertIn("(main cause)", html)
         self.assertIn("no evidence yet", html)  # the open hypothesis
         self.assertIn("(snapshot, SHA-256", html)
+
+    def test_public_example_renders_with_derived_times(self):
+        cf = ROOT / "examples" / "cloudflare-2025-11-18"
+        spec = model.check_spec(json.loads((cf / "spec.json").read_text(encoding="utf-8")), cf)
+        raw = json.loads((cf / "incident.json").read_text(encoding="utf-8"))
+        html = render.page(spec, model.check_overlay(raw, spec, cf))
+        for label, value in (("Time to detect", "11 min"), ("Time to resolve", "5 h 46 min"),
+                             ("Time on tracks ruled out", "2 h 05 min"), ("First track to main cause", "2 h 52 min")):
+            self.assertIn(f'<div class="k">{label} [derived]</div><div class="v">{value}</div>', html)
+        content = json.loads((cf / "postmortem.json").read_text(encoding="utf-8"))
+        postmortem.check(content, postmortem.DEFAULT_TEMPLATE)
+        self.assertIn("Track ruled out after 2 h 05 min", postmortem.markdown(content, postmortem.DEFAULT_TEMPLATE))
 
     def test_overlapping_ruled_out_tracks_count_once(self):
         # 10:05-10:25 and 10:10-10:20 overlap: 20 minutes, not 30.

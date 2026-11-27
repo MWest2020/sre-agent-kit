@@ -1,0 +1,63 @@
+{
+ "spec": "spec.json",
+ "title": "Cloudflare, 18 November 2025: where it went wrong",
+ "subtitle": "Public example from Cloudflare's postmortem; not affiliated with Cloudflare. All times UTC. The post gives 11:20 for the first failures in its introduction and 11:28 in its timeline table; both are shown.",
+ "marks": {"clickhouse": "warn", "clickhouse-featurefile": "fail", "featurefile": "fail", "featurefile-botmgmt": "fail",
+           "botmgmt": "fail", "fl2": "fail", "fl": "warn", "workerskv": "warn", "access": "warn", "turnstile": "warn", "dashboard": "warn"},
+ "notes": {
+  "clickhouse": [{"v": "Trigger, not the defect: the 11:05 permissions change made the feature query also return the r0 tables' columns", "source": "postmortem"}],
+  "clickhouse-featurefile": [{"v": "The query returned duplicate feature rows, more than doubling the rows in the response", "source": "postmortem"}],
+  "featurefile": [{"v": "Doubled in size to more than 200 features; good and bad files alternated every five minutes until every node produced the bad one", "source": "postmortem"}],
+  "featurefile-botmgmt": [{"v": "The bad file was propagated to the whole network", "source": "postmortem"}],
+  "botmgmt": [{"v": "Hit the 200-feature limit and panicked instead of rejecting the file", "source": "postmortem"}],
+  "fl2": [{"v": "Returned HTTP 5xx for traffic that depended on the bots module", "source": "postmortem"}],
+  "fl": [{"v": "No errors, but every request got bot score 0: false positives for customers who block bots", "source": "postmortem"}],
+  "workerskv": [{"v": "Elevated 5xx because its gateway runs through the core proxy; bypassed at 13:05", "source": "postmortem"}],
+  "access": [{"v": "Widespread authentication failures until the rollback at 13:05; existing sessions unaffected", "source": "postmortem"}],
+  "turnstile": [{"v": "Failed to load", "source": "postmortem"}],
+  "dashboard": [{"v": "Most users could not log in, 11:30-13:10 and 14:40-15:30 (login backlog)", "source": "postmortem"}],
+  "statuspage": [{"v": "Went down too; a coincidence, but it made some responders think of an attack on both", "source": "postmortem"}]
+ },
+ "findings": [
+  "[proven] Trigger: a database permissions change at 11:05 made the feature query return duplicate rows.",
+  "[proven] Defect: the Bot Management module panicked on a file with more than 200 features instead of rejecting it.",
+  "[proven] FL2 returned 5xx; FL returned bot score 0 for every request.",
+  "[derived] Workers KV, Access, Turnstile and the dashboard failed because they run on or depend on the core proxy, not because of their own faults.",
+  "[proven] The team first suspected a hyper-scale DDoS attack; the coincidental status-page outage reinforced that.",
+  "[open] The post gives no time for when the attack theory was dropped, so it is not drawn as a track on the timeline."
+ ],
+ "timeline": {
+  "tz": "UTC",
+  "window": ["2025-11-18T11:00", "2025-11-18T17:30"],
+  "lanes": ["featurefile", {"id": "proxy", "label": "Core proxy (FL2 / FL)"}, "workerskv", "access", "dashboard", "response"],
+  "bars": [
+   {"lane": "featurefile", "from": "2025-11-18T11:20", "to": "2025-11-18T14:24", "status": "fail", "v": "Bad files propagated, alternating with good ones", "source": "postmortem"},
+   {"lane": "proxy", "from": "2025-11-18T11:28", "to": "2025-11-18T14:30", "status": "fail", "v": "5xx (FL2), bot score 0 (FL)", "source": "postmortem"},
+   {"lane": "proxy", "from": "2025-11-18T14:30", "to": "2025-11-18T17:06", "status": "warn", "v": "Remaining services restarted", "source": "postmortem"},
+   {"lane": "workerskv", "from": "2025-11-18T11:28", "to": "2025-11-18T13:05", "status": "fail", "v": "5xx", "source": "postmortem"},
+   {"lane": "access", "from": "2025-11-18T11:28", "to": "2025-11-18T13:05", "status": "fail", "v": "Logins fail", "source": "postmortem"},
+   {"lane": "dashboard", "from": "2025-11-18T11:30", "to": "2025-11-18T13:10", "status": "fail", "v": "Login fails", "source": "postmortem"},
+   {"lane": "dashboard", "from": "2025-11-18T14:40", "to": "2025-11-18T15:30", "status": "warn", "v": "Login backlog", "source": "postmortem"},
+   {"lane": "response", "from": "2025-11-18T11:32", "to": "2025-11-18T13:37", "status": "lead", "v": "Investigating Workers KV", "source": "postmortem"},
+   {"lane": "response", "from": "2025-11-18T13:37", "to": "2025-11-18T14:30", "status": "fix", "v": "Back to a good feature file", "source": "postmortem"}
+  ],
+  "events": [
+   {"t": "2025-11-18T11:05", "v": "Database access control change deployed (trigger)", "source": "postmortem"},
+   {"t": "2025-11-18T11:20", "v": "Network starts failing to deliver core traffic (introduction of the post)", "source": "postmortem", "marks": ["start"]},
+   {"t": "2025-11-18T11:28", "v": "First errors on customer HTTP traffic (timeline table)", "source": "postmortem"},
+   {"t": "2025-11-18T11:31", "v": "First automated test detects the issue", "source": "postmortem", "marks": ["detect"]},
+   {"t": "2025-11-18T11:35", "v": "Incident call created", "source": "postmortem"},
+   {"t": "2025-11-18T13:05", "v": "Workers KV and Access bypassed to the older proxy: impact reduced", "source": "postmortem"},
+   {"t": "2025-11-18T13:37", "v": "Confident the Bot Management configuration file is the trigger", "source": "postmortem", "marks": ["identify"]},
+   {"t": "2025-11-18T14:24", "v": "New feature files stopped; test with the old file succeeds", "source": "postmortem"},
+   {"t": "2025-11-18T14:30", "v": "Correct feature file deployed globally: main impact resolved", "source": "postmortem", "marks": ["mitigate"]},
+   {"t": "2025-11-18T17:06", "v": "All downstream services restarted: impact ends", "source": "postmortem", "marks": ["resolve"]}
+  ],
+  "hypotheses": [
+   {"v": "Degraded Workers KV drives the downstream impact", "opened": "2025-11-18T11:32", "closed": "2025-11-18T13:37", "verdict": "ruled_out",
+    "because": "Workers KV failed because it depends on the core proxy; at 13:37 the feature file was the trigger", "source": "postmortem"},
+   {"v": "A bad Bot Management configuration file", "opened": "2025-11-18T13:37", "closed": "2025-11-18T14:24", "verdict": "confirmed",
+    "because": "Recovery observed with the old version of the file", "source": "postmortem", "main": true}
+  ]
+ }
+}

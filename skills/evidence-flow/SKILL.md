@@ -6,7 +6,10 @@ description: Turn an incident investigation or an existing postmortem (yours or 
 # evidence-flow
 
 Use the MCP server `evidence-flow` (tools `guide`, `render`, `postmortem`, `import_markdown`, `snapshot`,
-`verify_snapshot`, `package`) or the CLI `evidence-flow`. Call `guide` first for the formats.
+`verify_snapshot`, `package`), which starts with the `sre-agent-kit` plugin, or the CLI `evidence-flow`. Call `guide`
+first for the formats. Worked examples: `tools/evidence-flow/examples/` (a fictional web shop, and Cloudflare's public
+postmortem of 18 November 2025). To investigate before visualising, use the `incident-investigator` agent; to review
+a draft, the `evidence-critic` agent.
 
 ## Rules
 

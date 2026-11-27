@@ -1,5 +1,0 @@
-{
- "mcpServers": {
-  "evidence-flow": {"command": "evidence-flow", "args": ["mcp"]}
- }
-}

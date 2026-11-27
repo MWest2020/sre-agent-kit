@@ -60,7 +60,23 @@ The example is fictional: a web shop whose order worker ran out of database conn
    `evidence-flow postmortem content.json --out-dir out`. Use `--template` for your team's template.
 6. **Package** the attachment and paste the postmortem HTML into your wiki.
 
+## Examples
+
+- [`examples/checkout`](examples/checkout/): a fictional web shop whose worker ran out of database connections, with
+  query snapshots and a third-party Markdown postmortem to import.
+- [`examples/cloudflare-2025-11-18`](examples/cloudflare-2025-11-18/): Cloudflare's public postmortem of
+  18 November 2025, redrawn: where it went wrong, the timeline per component, the Workers KV track that was ruled
+  out after 2 h 05 min, and the postmortem in the default template. Every fact links to
+  [the post](https://blog.cloudflare.com/18-november-2025-outage/). Not affiliated with Cloudflare.
+
+```bash
+evidence-flow render --spec examples/cloudflare-2025-11-18/spec.json \
+  --overlay examples/cloudflare-2025-11-18/incident.json --out cloudflare.html
+```
+
 ## MCP server
+
+Installed as part of the `sre-agent-kit` plugin, the server starts on its own. Otherwise:
 
 ```json
 {"mcpServers": {"evidence-flow": {"command": "evidence-flow", "args": ["mcp"]}}}
@@ -81,7 +97,8 @@ The tools read only the paths you give and write only the outputs you name.
 
 ## Claude Code skill
 
-Copy `skill/` to `~/.claude/skills/evidence-flow/` (or a project's `.claude/skills/`) and add the MCP server.
+The skill is in [`skills/evidence-flow`](../../skills/evidence-flow/SKILL.md) at the root of this repository and comes
+with the plugin. Without the plugin, copy that folder to `~/.claude/skills/evidence-flow/` and add the MCP server.
 The skill tells the assistant how to investigate with these rules: source every fact, record hypotheses with
 their times, never estimate, and keep snapshots.
 

@@ -1,0 +1,50 @@
+{
+ "title": "Postmortem: Cloudflare outage on 18 November 2025 (public example, rewritten in this template)",
+ "fields": [
+  ["Owner", "Cloudflare (public postmortem)"], ["Incident", "18 November 2025 outage"], ["Severity", "Not stated in the post"],
+  ["Services impacted", "Core CDN and security services, Turnstile, Workers KV, Dashboard, Email Security, Access"],
+  ["Start (UTC)", "2025-11-18 11:20"], ["End (UTC)", "2025-11-18 17:06"], ["Review date", "*to fill*"], ["Participants", "*to fill*"]
+ ],
+ "summary": "A database permissions change made the query behind the Bot Management feature file return duplicate rows. The file doubled in size, went past the core proxy's limit of 200 features, and the proxy failed for traffic that depended on the bots module. Source: Cloudflare's blog post https://blog.cloudflare.com/18-november-2025-outage/ . This page is not affiliated with Cloudflare.",
+ "timeline_note": "All times UTC, from the post. The introduction gives 11:20 for the first failures; the timeline table gives 11:28 for the first customer errors.",
+ "timeline": [
+  ["2025-11-18 11:05", "Database team", "Database access control change deployed."],
+  ["2025-11-18 11:28", "System", "First errors observed on customer HTTP traffic."],
+  ["2025-11-18 11:31", "Automated test", "First automated test detects the issue; manual investigation starts at 11:32."],
+  ["2025-11-18 11:35", "Responders", "Incident call created. Investigation focuses on Workers KV."],
+  ["2025-11-18 13:05", "Responders", "Workers KV and Access bypassed to the prior core proxy version; impact reduced."],
+  ["2025-11-18 13:37", "Responders", "Confident the Bot Management configuration file is the trigger; work on rolling back to a last-known-good file."],
+  ["2025-11-18 14:24", "Responders", "Creation and propagation of new feature files stopped; test with the old file succeeds."],
+  ["2025-11-18 14:30", "Responders", "Correct feature file deployed globally; main impact resolved."],
+  ["2025-11-18 17:06", "Responders", "All downstream services restarted; impact ends."]
+ ],
+ "sections": [
+  ["Background", ["Every request passes the core proxy, whose Bot Management module scores it with a model that reads a feature file. A query on a ClickHouse cluster regenerates that file every five minutes and it is published to the whole network."]],
+  ["What happened", ["The permissions change made the query also return the columns of the underlying r0 tables. Because the cluster was updated part by part, good and bad files alternated every five minutes until every node produced the bad one."]],
+  ["Impact", ["FL2 returned HTTP 5xx; FL gave every request bot score 0. Workers KV, Access, Turnstile and the dashboard login failed through their dependency on the core proxy."]],
+  ["Detection", ["An automated test detected the issue at 11:31."]],
+  ["Response", ["The failing-and-recovering pattern and the coincidental status-page outage led the team to suspect a DDoS attack, and the first investigation focused on Workers KV."]],
+  ["Recovery", ["Propagation of new files stopped, a known good file was inserted into the distribution queue and the core proxy was restarted. Remaining services were restarted until 17:06."]],
+  ["Root cause", ["The Bot Management module preallocates memory for at most 200 features and panicked on a file with more, instead of rejecting it."]],
+  ["Contributing factors", ["The feature query did not filter on database name.", "Debugging and observability systems used a lot of CPU to enrich uncaught errors, which raised latency."]],
+  ["What went well", ["*to fill*"]],
+  ["What could be better", ["*to fill*"]],
+  ["Lessons learned", ["Treat internally generated configuration like user input: validate it before it is used."]]
+ ],
+ "actions": [
+  ["Harden ingestion of Cloudflare-generated configuration files in the same way as user-generated input", "Cloudflare", "*to fill*", "Listed in the post"],
+  ["Enable more global kill switches for features", "Cloudflare", "*to fill*", "Listed in the post"],
+  ["Eliminate the ability for core dumps or other error reports to overwhelm system resources", "Cloudflare", "*to fill*", "Listed in the post"],
+  ["Review failure modes for error conditions across all core proxy modules", "Cloudflare", "*to fill*", "Listed in the post"]
+ ],
+ "milestones": {"start": "2025-11-18 11:20", "detect": "2025-11-18 11:31", "identify": "2025-11-18 13:37",
+                "mitigate": "2025-11-18 14:30", "resolve": "2025-11-18 17:06"},
+ "tracks": [
+  {"v": "Degraded Workers KV drives the downstream impact", "opened": "2025-11-18 11:32", "closed": "2025-11-18 13:37", "verdict": "ruled_out",
+   "because": "Workers KV failed through its dependency on the core proxy", "evidence": "the post's timeline table",
+   "sooner": "proxy errors broken down by module next to each product's error rate (an example lesson; not from the post)"},
+  {"v": "A bad Bot Management configuration file", "opened": "2025-11-18 13:37", "closed": "2025-11-18 14:24", "verdict": "confirmed",
+   "because": "Recovery with the old version of the file", "evidence": "the post's timeline table", "main": true}
+ ],
+ "attachments": ["attachment.zip: diagram, timeline and this postmortem. Open index.html."]
+}

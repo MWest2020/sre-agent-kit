@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "evidence-flow": {
+      "command": "python3",
+      "args": ["-m", "evidence_flow", "mcp"],
+      "env": {"PYTHONPATH": "${CLAUDE_PLUGIN_ROOT}/tools/evidence-flow"}
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "sre-agent-kit",
+  "owner": {"name": "Mark West", "url": "https://github.com/MWest2020"},
+  "plugins": [
+    {
+      "name": "sre-agent-kit",
+      "source": "./",
+      "description": "Incident investigation, evidence-based timelines and postmortems for SRE teams."
+    }
+  ]
+}
