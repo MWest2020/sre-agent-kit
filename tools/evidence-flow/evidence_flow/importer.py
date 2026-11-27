@@ -1,6 +1,8 @@
 """Import an existing postmortem or investigation written in Markdown (yours or a third party's).
 
-It reads the headings and the first table under a heading that contains "timeline". It writes:
+It reads the headings and the timeline table: the first table under a heading that contains "timeline", or else the
+first table whose header has a time column and whose rows mostly start with a readable time (many published
+postmortems put the table at the end, without a heading of its own). It writes:
 - an overlay with that timeline as events, each sourced to the document itself, ready to render;
 - optionally a postmortem content file in a template, with the sections whose headings match.
 
@@ -45,15 +47,44 @@ def parse(text: str) -> dict:
             sections.append(current)
         elif current is not None:
             current[1].append(line)
-    timeline = None
+    tables = []
     for heading, lines in sections:
-        if "timeline" not in heading.lower() and "tijdlijn" not in heading.lower():
-            continue
-        rows = [l for l in lines if l.strip().startswith("|")]
-        if len(rows) >= 3 and re.fullmatch(r"[\s|:-]+", rows[1]):
-            timeline = (heading, _cells(rows[0]), [_cells(r) for r in rows[2:]])
+        for table in _tables(lines):
+            tables.append((heading, table[0], table[1]))
+    timeline, named = None, True
+    for heading, header, rows in tables:
+        if "timeline" in heading.lower() or "tijdlijn" in heading.lower():
+            timeline = (heading, header, rows)
             break
-    return {"title": title, "sections": sections, "timeline": timeline}
+    if timeline is None:
+        for heading, header, rows in tables:
+            t_col = _column(header, TIME_WORDS, None)
+            readable = [r for r in rows if t_col is not None and t_col < len(r) and _time_like(r[t_col])]
+            if t_col is not None and len(readable) >= 2 and len(readable) * 2 > len(rows):
+                timeline, named = (heading, header, rows), False
+                break
+    return {"title": title, "sections": sections, "timeline": timeline, "timeline_named": named}
+
+
+TIME_WORDS = ("time", "when", "tijd", "date")
+
+
+def _tables(lines: list[str]) -> list[tuple[list[str], list[list[str]]]]:
+    """Every Markdown table in these lines: (header, rows)."""
+    found, block = [], []
+    for line in lines + [""]:
+        if line.strip().startswith("|"):
+            block.append(line)
+            continue
+        if len(block) >= 3 and re.fullmatch(r"[\s|:-]+", block[1]):
+            found.append((_cells(block[0]), [_cells(r) for r in block[2:]]))
+        block = []
+    return found
+
+
+def _time_like(cell: str) -> bool:
+    raw = re.sub(r"^(~|≈|ca\.|approx\.?)\s*", "", _strip_md(cell))
+    return bool(ISO.match(raw) or CLOCK.match(raw))
 
 
 def _column(header, words, default):
@@ -63,6 +94,17 @@ def _column(header, words, default):
     return default
 
 
+def columns(header: list[str]) -> tuple[int, int | None, int | None, int]:
+    """Indexes of the time, who, status and description columns."""
+    t_col = _column(header, TIME_WORDS, 0)
+    w_col = _column(header, ("who", "actor", "owner", "wie"), None)
+    s_col = _column(header, ("status",), None)
+    d_col = _column(header, ("description", "what", "event", "wat", "omschrijving"), len(header) - 1)
+    if s_col == d_col:
+        s_col = None
+    return t_col, w_col, s_col, d_col
+
+
 def _strip_md(text: str) -> str:
     return re.sub(r"[*_`]", "", text).replace("\\|", "|").strip()
 
@@ -70,13 +112,13 @@ def _strip_md(text: str) -> str:
 def timeline_events(parsed: dict, date: str | None) -> tuple[list[dict], list[str]]:
     """Rows to events with full times. HH:MM needs --date; a jump back of more than 6 h is read as the next day."""
     if not parsed["timeline"]:
-        return [], ["no table found under a heading with 'timeline'"]
-    _, header, rows = parsed["timeline"]
-    t_col = _column(header, ("time", "when", "tijd", "date"), 0)
-    w_col = _column(header, ("who", "actor", "owner", "wie"), None)
-    d_col = _column(header, ("description", "what", "event", "wat", "omschrijving"), len(header) - 1)
+        return [], ["no timeline table found (none under a 'timeline' heading, none with a time column)"]
+    heading, header, rows = parsed["timeline"]
+    t_col, w_col, s_col, d_col = columns(header)
     day = datetime.strptime(date, "%Y-%m-%d") if date else None
     events, problems, last = [], [], None
+    if not parsed.get("timeline_named", True):
+        problems.append(f"timeline table taken from the section {heading!r}, found by its time column")
     for row in rows:
         if len(row) <= max(t_col, d_col):
             problems.append(f"skipped (too few cells): {' | '.join(row)}")
@@ -84,6 +126,7 @@ def timeline_events(parsed: dict, date: str | None) -> tuple[list[dict], list[st
         raw = _strip_md(row[t_col])
         approx = raw.startswith(("~", "≈", "ca.", "approx"))
         raw = re.sub(r"^(~|≈|ca\.|approx\.?)\s*", "", raw)
+        span = re.match(r"^(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})", raw)
         iso, clock = ISO.match(raw), CLOCK.match(raw)
         if iso:
             t = datetime.strptime(f"{iso.group(1)} {iso.group(2)}:{iso.group(3)}", "%Y-%m-%d %H:%M")
@@ -96,8 +139,12 @@ def timeline_events(parsed: dict, date: str | None) -> tuple[list[dict], list[st
             continue
         last = t
         text = _strip_md(row[d_col])
+        if s_col is not None and s_col < len(row) and _strip_md(row[s_col]):
+            text = f"{_strip_md(row[s_col])} {text}".strip()
         if w_col is not None and w_col < len(row) and _strip_md(row[w_col]):
             text = f"{_strip_md(row[w_col])}: {text}"
+        if span:
+            text += f" ({span.group(1)}-{span.group(2)} in the document)"
         if approx:
             text += " (time approximate in the document)"
         events.append({"t": t.strftime("%Y-%m-%dT%H:%M"), "v": text or "(no description)", "source": "document"})
@@ -130,10 +177,15 @@ def to_content(markdown_path: str, tpl: dict) -> tuple[dict, list[str]]:
     content = skeleton(tpl, parsed["title"] or Path(markdown_path).stem)
     wanted = {s.lower(): i for i, s in enumerate(tpl["sections"])}
     problems = []
+    if parsed["timeline"]:
+        _, header, rows = parsed["timeline"]
+        t_col, w_col, s_col, d_col = columns(header)
+        cell = lambda r, i: _strip_md(r[i]) if i is not None and i < len(r) else ""
+        content["timeline"] = [[cell(r, t_col), cell(r, w_col), " ".join(x for x in (cell(r, s_col), cell(r, d_col)) if x)]
+                               for r in rows]
     for heading, lines in parsed["sections"]:
         key = heading.lower()
-        if parsed["timeline"] and heading == parsed["timeline"][0]:
-            content["timeline"] = [[r[0], "", r[-1]] if len(r) < 3 else [r[0], r[1], r[-1]] for r in parsed["timeline"][2]]
+        if parsed["timeline"] and parsed.get("timeline_named", True) and heading == parsed["timeline"][0]:
             continue
         if key in ("summary", "samenvatting"):
             content["summary"] = " ".join(l.strip() for l in lines if l.strip()) or content["summary"]

@@ -197,6 +197,22 @@ class ImportTests(unittest.TestCase):
             self.assertEqual(impact, ["About 30,000 orders shipped later than promised."])
             postmortem.check(content, postmortem.DEFAULT_TEMPLATE)
 
+    def test_timeline_table_without_a_timeline_heading(self):
+        text = ("# Outage\n\n## What happened\n\nText.\n\n| Service | Impact |\n|---|---|\n| API | 5xx |\n\n"
+                "## Follow-up\n\n- Fix it\n\n| Time (UTC) | Status | Description |\n|---|---|---|\n"
+                "| 10:00 | Normal. | Change deployed. |\n| 10:15-11:00 | Investigating. | Looked at the cache. |\n"
+                "| 11:30 | Resolved. | All good. |\n")
+        with tempfile.TemporaryDirectory() as d:
+            md = Path(d) / "post.md"
+            md.write_text(text, encoding="utf-8")
+            overlay, problems = importer.to_overlay(str(md), "UTC", "2026-01-05", str(Path(d) / "o.json"))
+            content, _ = importer.to_content(str(md), postmortem.DEFAULT_TEMPLATE)
+        events = overlay["timeline"]["events"]
+        self.assertEqual([e["t"][11:] for e in events], ["10:00", "10:15", "11:30"])
+        self.assertEqual(events[1]["v"], "Investigating. Looked at the cache. (10:15-11:00 in the document)")
+        self.assertTrue(any("found by its time column" in p for p in problems))
+        self.assertEqual(content["timeline"][0], ["10:00", "", "Normal. Change deployed."])
+
     def test_clock_times_need_a_date_and_roll_over_midnight(self):
         with tempfile.TemporaryDirectory() as tmp:
             doc = Path(tmp) / "d.md"

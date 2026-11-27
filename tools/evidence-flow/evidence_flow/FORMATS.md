@@ -139,8 +139,11 @@ Make one with `evidence-flow snapshot result.csv --source "<query>" --out snap.j
 
 `evidence-flow import-md doc.md --tz UTC --date 2026-03-14 --out overlay.json [--content-out content.json]`
 
-- The first table under a heading containing "timeline" becomes events. Time, who and what columns are found by
-  their header names.
+- The first table under a heading containing "timeline" becomes events. Without one, the first table with a time
+  column whose rows mostly start with a readable time is used, and the import says which section it came from
+  (published postmortems often put the table at the end without its own heading). Time, who, status and
+  description columns are found by their header names.
+- A range such as `11:32-13:05` becomes an event at the start, with the range kept in the text.
 - Times `YYYY-MM-DD HH:MM` are read as they are. `HH:MM` needs `--date`; a jump back of more than 6 hours is read
   as the next day. A leading `~` is kept as "approximate" in the text.
 - Rows it cannot read and headings that match no template section are reported, never guessed.

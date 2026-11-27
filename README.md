@@ -43,6 +43,9 @@ Needs Python 3.9 or later on the path; the tools use the standard library only a
   time for when the DDoS theory was dropped, so that is an `[open]` finding, not a bar on the timeline.
 - **The postmortem** in the default template, with Cloudflare's own follow-up actions.
 
+The post itself also imports as is: converted to Markdown, `import-md --tz UTC --date 2025-11-18` reads all nine
+rows of its timeline table, including the `11:32-13:05` range, and reports the headings it could not place.
+
 A second, fictional example (`examples/checkout`) has query snapshots and a third-party Markdown postmortem to import.
 
 Try it without installing anything:
