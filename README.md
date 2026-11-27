@@ -28,6 +28,33 @@ Needs Python 3.9 or later on the path; the tools use the standard library only a
 | MCP server `evidence-flow` | The skill's tools: `guide`, `render`, `postmortem`, `import_markdown`, `snapshot`, `verify_snapshot`, `package`. Starts with the plugin. |
 | [`tools/evidence-flow`](tools/evidence-flow/) | The engine behind the skill, also usable as a CLI. Formats, examples and tests. |
 
+## The example
+
+[`tools/evidence-flow/examples/cloudflare-2025-11-18`](tools/evidence-flow/examples/cloudflare-2025-11-18/) shows:
+
+- **Where it went wrong**: the permissions change on the database (amber: trigger, not the defect), the feature file
+  and the Bot Management module (red), and the products that failed only because they depend on the core proxy
+  (amber).
+- **The timeline** per component, with derived times: 11 min to detect, 2 h 17 min to identify, 5 h 46 min to
+  resolve.
+- **The wrong track**: "degraded Workers KV drives the impact", open for 2 h 05 min before the feature file was
+  identified as the trigger, and the lesson that follows from it.
+- **What the post does not say stays open.** It gives 11:20 and 11:28 for the start; both are shown. It gives no
+  time for when the DDoS theory was dropped, so that is an `[open]` finding, not a bar on the timeline.
+- **The postmortem** in the default template, with Cloudflare's own follow-up actions.
+
+A second, fictional example (`examples/checkout`) has query snapshots and a third-party Markdown postmortem to import.
+
+Try it without installing anything:
+
+```bash
+cd tools/evidence-flow
+python3 -m evidence_flow render --spec examples/cloudflare-2025-11-18/spec.json \
+  --overlay examples/cloudflare-2025-11-18/incident.json --out cloudflare.html
+python3 -m evidence_flow postmortem examples/cloudflare-2025-11-18/postmortem.json --out-dir out
+python3 -m unittest discover -s tests
+```
+
 ## The rules everything here follows
 
 - **Every fact names a source**: a query, a snapshot, a document or a link.
