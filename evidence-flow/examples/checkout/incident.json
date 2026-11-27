@@ -1,0 +1,48 @@
+{
+ "spec": "spec.json",
+ "title": "Example incident: orders reached the warehouse up to 38 minutes late",
+ "subtitle": "Fictional. 14 March 2026, times in UTC.",
+ "sources": {
+  "postmortem": {"title": "Postmortem (example)", "file": "third-party-postmortem.md"},
+  "deploys": {"title": "Deploy log query", "text": "deploys --service fulfilment-worker --since 2026-03-14T08:00"}
+ },
+ "marks": {"queue-worker": "fail", "worker": "fail", "orders": "ok", "shop-orders": "ok"},
+ "notes": {
+  "queue-worker": [{"v": "Oldest order 38 min at 11:00 (normally under 10 s)", "source": "worker_lag"}],
+  "worker": [{"v": "All 10 pool connections busy, 37 waiting at 10:00", "source": "db_pool"}],
+  "orders": [{"v": "Kept publishing about 400 orders per minute", "source": "worker_lag"}]
+ },
+ "findings": [
+  "[proven] Orders waited in the queue: oldest order 38 min at 11:00, while the Orders API published as normal.",
+  "[proven] The worker's database pool was exhausted from 10:00 (10 of 10 busy, 37 waiting).",
+  "[derived] Throughput stayed at about 400 per minute until the pool was raised, so the backlog grew with the morning peak.",
+  "[open] Why the pool filled up on this day and not before."
+ ],
+ "timeline": {
+  "tz": "UTC",
+  "window": ["2026-03-14T09:00", "2026-03-14T12:00"],
+  "lanes": ["queue-worker", "worker", "response"],
+  "bars": [
+   {"lane": "queue-worker", "from": "2026-03-14T09:30", "to": "2026-03-14T11:45", "status": "fail", "v": "Backlog grows", "source": "worker_lag"},
+   {"lane": "worker", "from": "2026-03-14T09:50", "to": "2026-03-14T10:45", "status": "warn", "v": "Pool exhausted", "source": "db_pool"},
+   {"lane": "response", "from": "2026-03-14T10:05", "to": "2026-03-14T10:30", "status": "lead", "v": "Looked at the warehouse API", "source": "postmortem"},
+   {"lane": "response", "from": "2026-03-14T10:30", "to": "2026-03-14T10:45", "status": "fix", "v": "Raised the pool", "source": "postmortem"}
+  ],
+  "events": [
+   {"t": "2026-03-14T09:30", "v": "Backlog starts to grow", "source": "worker_lag", "marks": ["start"]},
+   {"t": "2026-03-14T10:05", "v": "Alert: oldest order over 10 min", "source": "postmortem", "marks": ["detect"]},
+   {"t": "2026-03-14T10:30", "v": "Pool exhaustion found", "source": "db_pool", "marks": ["identify"]},
+   {"t": "2026-03-14T10:45", "v": "Pool raised to 40 per replica", "source": "postmortem", "marks": ["mitigate"]},
+   {"t": "2026-03-14T11:45", "v": "Backlog gone", "source": "worker_lag", "marks": ["resolve"]}
+  ],
+  "hypotheses": [
+   {"v": "The warehouse API is slow", "opened": "2026-03-14T10:05", "closed": "2026-03-14T10:25", "verdict": "ruled_out",
+    "because": "Warehouse response times normal; the worker sent fewer requests, not slower ones", "source": "postmortem"},
+   {"v": "A recent deploy of the worker", "opened": "2026-03-14T10:10", "closed": "2026-03-14T10:20", "verdict": "ruled_out",
+    "because": "No deploy since 9 March", "source": "deploys"},
+   {"v": "The worker's database pool is exhausted", "opened": "2026-03-14T10:25", "closed": "2026-03-14T10:30", "verdict": "confirmed",
+    "because": "10 of 10 connections busy, 37 waiting", "source": "db_pool", "main": true},
+   {"v": "Why the pool filled up on this day", "opened": "2026-03-14T10:45", "verdict": "open"}
+  ]
+ }
+}

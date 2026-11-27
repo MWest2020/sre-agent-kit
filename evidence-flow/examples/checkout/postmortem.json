@@ -1,0 +1,41 @@
+{
+ "title": "Postmortem: delayed orders on 14 March 2026 (fictional example)",
+ "fields": [
+  ["Owner", "*to fill*"], ["Incident", "EXAMPLE-1"], ["Severity", "*to fill*"], ["Services impacted", "Order fulfilment"],
+  ["Start (UTC)", "2026-03-14 09:30"], ["End (UTC)", "2026-03-14 11:45"], ["Review date", "*to fill*"], ["Participants", "*to fill*"]
+ ],
+ "summary": "Orders reached the warehouse up to 38 minutes late. The fulfilment worker's database pool was exhausted during the morning peak.",
+ "timeline_note": "All times UTC.",
+ "timeline": [
+  ["2026-03-14 09:30", "System (measured)", "Backlog on the orders queue starts to grow."],
+  ["2026-03-14 10:05", "On-call", "Alert: oldest order over 10 minutes."],
+  ["2026-03-14 10:45", "On-call", "Pool raised from 10 to 40 per replica."],
+  ["2026-03-14 11:45", "System (measured)", "Backlog gone."]
+ ],
+ "sections": [
+  ["Background", ["The worker takes orders from the queue and sends them to the warehouse."]],
+  ["What happened", ["The worker kept processing about 400 orders per minute while more came in; the backlog grew to 5,130."]],
+  ["Impact", ["About 30,000 orders shipped later than promised."]],
+  ["Detection", ["The queue-age alert fired at 10:05, 35 minutes after the start."]],
+  ["Response", ["The team first checked the warehouse API, then the worker."]],
+  ["Recovery", ["After the pool was raised, throughput rose to 1,180 per minute and the backlog cleared by 11:45."]],
+  ["Root cause", ["The pool of 10 connections per replica was too small for the peak."]],
+  ["Contributing factors", ["*to fill*"]],
+  ["What went well", ["The alert fired."]],
+  ["What could be better", ["Pool metrics were not on the service dashboard."]],
+  ["Lessons learned", ["Size pools from measured peak load."]]
+ ],
+ "actions": [
+  ["Add pool usage to the worker dashboard", "*to fill*", "*to fill*", "*to fill*"]
+ ],
+ "milestones": {"start": "2026-03-14 09:30", "detect": "2026-03-14 10:05", "identify": "2026-03-14 10:30",
+                "mitigate": "2026-03-14 10:45", "resolve": "2026-03-14 11:45"},
+ "tracks": [
+  {"v": "The warehouse API is slow", "opened": "2026-03-14 10:05", "closed": "2026-03-14 10:25", "verdict": "ruled_out",
+   "because": "Warehouse response times normal", "evidence": "warehouse latency panel",
+   "sooner": "pool and queue metrics side by side on the worker dashboard"},
+  {"v": "The worker's database pool is exhausted", "opened": "2026-03-14 10:25", "closed": "2026-03-14 10:30", "verdict": "confirmed",
+   "because": "10 of 10 busy, 37 waiting", "evidence": "snapshots/db-pool.json", "main": true}
+ ],
+ "attachments": ["attachment.zip: diagram, reports and evidence snapshots. Open index.html."]
+}

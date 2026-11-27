@@ -1,0 +1,35 @@
+{
+ "title": "Example shop: from checkout to warehouse",
+ "subtitle": "A fictional order chain. Click a block or a line for its facts and how we know them.",
+ "kinds": {
+  "ext": {"label": "External", "color": "#7d93b0"},
+  "app": {"label": "Our services", "color": "#2f7fb8"},
+  "bus": {"label": "Messaging", "color": "#7fae3a"}
+ },
+ "sources": {
+  "architecture": {"title": "Architecture overview (example)", "url": "https://example.com/architecture"},
+  "runbook": {"title": "Fulfilment runbook (example)", "url": "https://example.com/runbook/fulfilment"},
+  "worker_lag": {"title": "Queue depth and age of the oldest order", "snapshot": "snapshots/worker-lag.json"},
+  "db_pool": {"title": "Worker database pool", "snapshot": "snapshots/db-pool.json"}
+ },
+ "zones": [{"label": "Our platform", "x": 170, "y": 20, "w": 640, "h": 200}],
+ "nodes": [
+  {"id": "shop", "label": "Storefront", "sub": "web and app", "kind": "ext", "x": 20, "y": 80, "w": 120, "h": 60,
+   "facts": [{"k": "What", "v": "Customers place orders here", "source": "architecture"}]},
+  {"id": "orders", "label": "Orders API", "kind": "app", "x": 200, "y": 80, "w": 130, "h": 60,
+   "facts": [{"k": "What", "v": "Accepts an order and publishes it to the queue", "source": "architecture"}]},
+  {"id": "queue", "label": "orders queue", "kind": "bus", "x": 380, "y": 80, "w": 130, "h": 60,
+   "facts": [{"k": "Normal", "v": "Fewer than 50 waiting, oldest under 10 s", "source": "worker_lag"}]},
+  {"id": "worker", "label": "Fulfilment worker", "sub": "4 replicas", "kind": "app", "x": 560, "y": 80, "w": 140, "h": 60,
+   "facts": [{"k": "What", "v": "Reserves stock and sends the order to the warehouse", "source": "runbook"},
+             {"k": "Pool", "v": "10 database connections per replica by default", "source": "db_pool"}]},
+  {"id": "warehouse", "label": "Warehouse system", "kind": "ext", "x": 850, "y": 80, "w": 140, "h": 60,
+   "facts": [{"k": "What", "v": "Picks and ships", "source": "architecture"}]}
+ ],
+ "edges": [
+  {"id": "shop-orders", "from": "shop", "to": "orders", "label": "HTTPS", "facts": [{"k": "Volume", "v": "about 400 orders per minute at peak", "source": "worker_lag"}]},
+  {"id": "orders-queue", "from": "orders", "to": "queue", "label": "publish"},
+  {"id": "queue-worker", "from": "queue", "to": "worker", "label": "consume", "facts": [{"k": "Normal", "v": "Oldest order under 10 s", "source": "worker_lag"}]},
+  {"id": "worker-warehouse", "from": "worker", "to": "warehouse", "label": "REST"}
+ ]
+}
